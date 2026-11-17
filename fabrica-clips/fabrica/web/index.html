@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fábrica de Clips</title>
+<style>
+  :root {
+    --bg: #0d0f14; --panel: #171a22; --panel-2: #1f2430; --line: #2b3140;
+    --text: #eef1f6; --muted: #98a1b3; --accent: #ffd60a; --accent-ink: #1a1500;
+    --ok: #35c46a; --warn: #f5a524; --bad: #f0524f; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 0 16px calc(32px + env(safe-area-inset-bottom));
+  }
+  main { max-width: 1100px; margin: 0 auto; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 18px 0 12px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: .2px; flex: 1 1 auto; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+    background: var(--panel); border: 1px solid var(--line); font-size: 13px; color: var(--muted);
+  }
+  .pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .pill.ok i { background: var(--ok); } .pill.warn i { background: var(--warn); } .pill.bad i { background: var(--bad); }
+  .notice {
+    background: #2a1f10; border: 1px solid #5a3f12; color: #ffd9a0; border-radius: var(--radius);
+    padding: 10px 14px; margin: 0 0 12px; font-size: 14px;
+  }
+  .clipbtn {
+    width: 100%; border: 0; border-radius: 18px; background: var(--accent); color: var(--accent-ink);
+    font-size: 26px; font-weight: 800; letter-spacing: 1px; padding: 22px 16px; cursor: pointer;
+    box-shadow: 0 6px 0 #b39500; transition: transform .05s, box-shadow .05s;
+  }
+  .clipbtn:active { transform: translateY(4px); box-shadow: 0 2px 0 #b39500; }
+  .clipbtn[disabled] { background: #4a4d57; color: #a9adb8; box-shadow: 0 6px 0 #33363f; cursor: not-allowed; }
+  .hint { color: var(--muted); font-size: 13px; margin: 10px 2px 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  details.card { margin-top: 14px; }
+  details.card > summary { padding: 12px 14px; cursor: pointer; font-weight: 600; list-style: none; }
+  details.card > summary::-webkit-details-marker { display: none; }
+  details.card > summary::after { content: "＋"; float: right; color: var(--muted); }
+  details.card[open] > summary::after { content: "－"; }
+  .inner { padding: 0 14px 14px; }
+  .phone { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+  .phone img { width: 150px; height: 150px; border-radius: 8px; background: #fff; }
+  .phone code { word-break: break-all; font-size: 13px; color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin: 20px 0 12px; overflow-x: auto; }
+  .tab {
+    border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px;
+    padding: 8px 4px; font-size: 13px; cursor: pointer; white-space: nowrap; flex: 1 1 0; min-width: 0;
+  }
+  @media (min-width: 600px) { .tab { flex: none; padding: 8px 14px; font-size: 15px; } }
+  @media (max-width: 359px) { .tabs { gap: 3px; } .tab { font-size: 11.5px; padding: 8px 2px; } }
+  .tab.on { background: var(--text); color: #111; border-color: var(--text); font-weight: 600; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+  .clip { overflow: hidden; display: flex; flex-direction: column; }
+  .media { background: #000; aspect-ratio: 9 / 16; max-height: 62vh; display: flex; align-items: center; justify-content: center; }
+  .media video, .media img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .busy { color: var(--muted); text-align: center; padding: 20px; font-size: 15px; }
+  .spinner {
+    width: 34px; height: 34px; margin: 0 auto 12px; border-radius: 50%;
+    border: 3px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  .body { padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  input, select, textarea, button { font: inherit; }
+  input[type=text], input[type=number], input[type=password], select {
+    width: 100%; background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 12px; min-width: 0;
+  }
+  .meta { color: var(--muted); font-size: 13px; margin: 0; overflow-wrap: anywhere; }
+  .warnline { color: #ffd9a0; font-size: 13px; margin: 0; }
+  .errline { color: #ff9c99; font-size: 14px; margin: 0; overflow-wrap: anywhere; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .btn {
+    flex: 1 1 auto; text-align: center; text-decoration: none; border-radius: 10px; padding: 10px 12px;
+    border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font-size: 15px;
+  }
+  .btn.primary { background: var(--ok); border-color: var(--ok); color: #04210f; font-weight: 700; }
+  .btn.danger { color: #ff9c99; }
+  .adjust summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  label { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; }
+  label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 15px; }
+  label.check input { width: 20px; height: 20px; }
+  .empty { color: var(--muted); text-align: center; padding: 34px 12px; border: 1px dashed var(--line); border-radius: var(--radius); }
+  .settings { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin: 0; display: grid; gap: 10px; align-content: start; }
+  legend { padding: 0 6px; color: var(--muted); font-size: 13px; }
+  .meter { height: 10px; background: var(--panel-2); border-radius: 6px; position: relative; overflow: hidden; }
+  .meter b { position: absolute; inset: 0 auto 0 0; background: var(--ok); width: 0; }
+  .meter u { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--accent); }
+  #toast {
+    position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom)); transform: translateX(-50%);
+    background: #fff; color: #111; padding: 10px 16px; border-radius: 12px; font-size: 15px;
+    max-width: calc(100vw - 32px); box-shadow: 0 8px 30px rgba(0,0,0,.5); opacity: 0; pointer-events: none;
+    transition: opacity .2s;
+  }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Fábrica de Clips</h1>
+    <div class="pills">
+      <span class="pill" id="pill-obs"><i></i><span>OBS</span></span>
+      <span class="pill" id="pill-replay"><i></i><span>Replay</span></span>
+      <span class="pill" id="pill-disk"><i></i><span>Disco</span></span>
+    </div>
+  </header>
+
+  <p class="notice" id="notice" hidden></p>
+
+  <button class="clipbtn" id="clipbtn" disabled>🎬 CLIP</button>
+  <p class="hint" id="cliphint">Guarda los últimos segundos de tu partida. También sirve el atajo «Guardar repetición» de OBS.</p>
+
+  <details class="card" id="phonecard" hidden>
+    <summary>Abrir en el celular</summary>
+    <div class="inner phone">
+      <img id="qr" alt="Código QR para abrir el panel en el celular">
+      <div>
+        <p style="margin:0 0 6px">Escanea el código con la cámara del celular (misma red wifi).</p>
+        <code id="phoneurl"></code>
+      </div>
+    </div>
+  </details>
+
+  <nav class="tabs" id="tabs"></nav>
+  <section class="grid" id="list"></section>
+  <p class="hint" id="purgewrap" hidden><button class="btn danger" id="purge" style="flex:none">Vaciar descartados</button></p>
+
+  <details class="card" id="settingscard">
+    <summary>Ajustes</summary>
+    <div class="inner">
+      <form class="settings" id="settings">
+        <fieldset>
+          <legend>Clips</legend>
+          <label>Encuadre por defecto <select name="zoom"></select></label>
+          <label class="check"><input type="checkbox" name="captions"> Subtítulos automáticos</label>
+          <label>Hashtags al copiar <input type="text" name="hashtags"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Auto-clip por grito o risa</legend>
+          <label class="check"><input type="checkbox" name="auto_enabled"> Activar</label>
+          <label>Micrófono (fuente de OBS) <select name="auto_input"></select></label>
+          <label>Sensibilidad: <span id="thlabel"></span>
+            <input type="range" name="auto_threshold" min="-40" max="0" step="1">
+          </label>
+          <div class="meter" title="Nivel actual del micrófono"><b id="level"></b><u id="thmark"></u></div>
+          <label>Segundos de espera antes de guardar <input type="number" name="auto_delay" min="0" max="30" step="1"></label>
+        </fieldset>
+        <fieldset>
+          <legend>Conexión con OBS</legend>
+          <label>Contraseña del WebSocket <input type="password" name="obs_password" autocomplete="off"></label>
+          <label>Puerto <input type="number" name="obs_port" min="1" max="65535"></label>
+          <label>Carpeta de replays <input type="text" name="watch_dir" placeholder=""></label>
+        </fieldset>
+      </form>
+      <div class="actions" style="margin-top:12px"><button class="btn primary" id="save" style="flex:none">Guardar ajustes</button></div>
+    </div>
+  </details>
+</main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const TABS = [
+    { key: "review", label: "Por revisar", match: (c) => ["queued", "processing", "ready", "error"].includes(c.status) },
+    { key: "approved", label: "Aprobados", match: (c) => c.status === "approved" },
+    { key: "discarded", label: "Descartados", match: (c) => c.status === "discarded" },
+  ];
+  let state = null, tab = "review", settingsDirty = false, toastTimer = 0;
+  const cards = new Map(); // id → { el, version }
+
+  function h(tag, props = {}, children = []) {
+    const el = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (key === "class") el.className = value;
+      else if (key === "text") el.textContent = value;
+      else if (key.startsWith("on")) el.addEventListener(key.slice(2), value);
+      else if (value !== false && value != null) el.setAttribute(key, value === true ? "" : value);
+    }
+    for (const child of [].concat(children)) if (child) el.append(child);
+    return el;
+  }
+
+  function toast(message) {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3500);
+  }
+
+  async function post(path, body = {}) {
+    try {
+      const res = await fetch(path, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+      });
+      return await res.json();
+    } catch (err) {
+      return { ok: false, message: "No hay conexión con la app en la Mac." };
+    }
+  }
+
+  function zoomPresets() {
+    const max = state ? state.max_zoom : 3.16;
+    return [[1.0, "Todo el ancho"], [1.5, "Medio (recomendado)"], [2.2, "Cerca"], [max, "Pantalla llena"]];
+  }
+  function fillZoom(select, value) {
+    select.replaceChildren();
+    const presets = zoomPresets();
+    let best = presets[0][0];
+    for (const [zoom, label] of presets) {
+      select.append(h("option", { value: zoom, text: label }));
+      if (Math.abs(zoom - value) < Math.abs(best - value)) best = zoom;
+    }
+    select.value = best;
+  }
+
+  function legacyCopy(text) {
+    // En el celular el panel va por http y el portapapeles moderno no existe.
+    const area = h("textarea", { style: "position:fixed;opacity:0" });
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  }
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (err) { /* sigue abajo */ }
+    }
+    return legacyCopy(text);
+  }
+
+  const seconds = (n) => `${Math.round(n)} s`;
+
+  function buildCard(clip) {
+    const v = clip.version;
+    const media = h("div", { class: "media" });
+    const body = h("div", { class: "body" });
+    const el = h("article", { class: "card clip" }, [media, body]);
+
+    if (clip.status === "queued" || clip.status === "processing") {
+      media.append(h("div", { class: "busy" }, [
+        h("div", { class: "spinner" }),
+        h("div", { text: clip.stage || "En cola…" }),
+      ]));
+      body.append(h("p", { class: "meta", text: clip.file }));
+      return el;
+    }
+    if (clip.status === "error") {
+      media.append(h("div", { class: "busy", text: "No se pudo crear este clip" }));
+      body.append(h("p", { class: "errline", text: clip.error || "Error desconocido" }));
+      body.append(h("p", { class: "meta", text: clip.file }));
+      body.append(h("div", { class: "actions" }, [
+        h("button", { class: "btn", text: "Reintentar", onclick: () => act(clip.id, { action: "restore" }) }),
+        h("button", { class: "btn danger", text: "Descartar", onclick: () => act(clip.id, { action: "discard" }) }),
+      ]));
+      return el;
+    }
+    if (clip.status === "discarded") {
+      media.append(h("img", { src: `/media/${clip.id}.jpg?v=${v}`, alt: "", loading: "lazy" }));
+      body.append(h("p", { class: "meta", text: clip.title || clip.file }));
+      body.append(h("div", { class: "actions" }, [
+        h("button", { class: "btn", text: "Recuperar", onclick: () => act(clip.id, { action: "restore" }) }),
+      ]));
+      return el;
+    }
+
+    media.append(h("video", {
+      controls: true, playsinline: true, preload: "none",
+      poster: `/media/${clip.id}.jpg?v=${v}`, src: `/media/${clip.id}.mp4?v=${v}`,
+    }));
+    const title = h("input", { type: "text", maxlength: 150, placeholder: "Título del clip", "aria-label": "Título del clip" });
+    title.value = clip.title || "";
+    title.addEventListener("change", async () => {
+      const res = await post(`/api/clips/${clip.id}`, { action: "update", title: title.value });
+      const known = cards.get(clip.id);
+      if (res.ok && known) known.version = res.version; // sin redibujar: no corta el video
+    });
+    body.append(title);
+    body.append(h("p", {
+      class: "meta",
+      text: `${seconds(clip.duration)} · ${clip.has_captions ? "con subtítulos" : "sin subtítulos"} · ${clip.file}`,
+    }));
+    if (clip.warning) body.append(h("p", { class: "warnline", text: clip.warning }));
+
+    const download = h("a", { class: "btn", href: `/media/${clip.id}.mp4?dl=1&v=${v}`, download: "", text: "Descargar" });
+    const copy = h("button", {
+      class: "btn", text: "Copiar título",
+      onclick: async () => {
+        const done = await copyText(`${title.value}\n\n${state.config.hashtags}`.trim());
+        toast(done ? "Título y hashtags copiados" : "No se pudo copiar: selecciona el título y cópialo a mano.");
+      },
+    });
+    if (clip.status === "ready") {
+      body.append(h("div", { class: "actions" }, [
+        h("button", { class: "btn primary", text: "Aprobar", onclick: () => act(clip.id, { action: "approve", title: title.value }) }),
+        h("button", { class: "btn danger", text: "Descartar", onclick: () => act(clip.id, { action: "discard" }) }),
+      ]));
+      body.append(h("div", { class: "actions" }, [download, copy]));
+    } else {
+      body.append(h("div", { class: "actions" }, [download, copy]));
+      body.append(h("div", { class: "actions" }, [
+        h("button", { class: "btn", text: "Devolver a revisión", onclick: () => act(clip.id, { action: "restore" }) }),
+      ]));
+    }
+
+    const zoom = h("select", { "aria-label": "Encuadre" });
+    fillZoom(zoom, clip.zoom);
+    const start = h("input", { type: "number", min: 0, step: 0.5, max: clip.source_duration });
+    const end = h("input", { type: "number", min: 0, step: 0.5, max: clip.source_duration });
+    start.value = clip.start;
+    end.value = clip.end;
+    body.append(h("details", { class: "adjust" }, [
+      h("summary", { text: "Ajustar encuadre o recortar" }),
+      h("label", { style: "margin-top:8px" }, ["Encuadre", zoom]),
+      h("div", { class: "row" }, [
+        h("label", {}, ["Inicio (s)", start]),
+        h("label", {}, [`Fin (s) de ${seconds(clip.source_duration)}`, end]),
+      ]),
+      h("div", { class: "actions", style: "margin-top:8px" }, [
+        h("button", {
+          class: "btn", text: "Volver a generar",
+          onclick: () => act(clip.id, { action: "rerender", zoom: +zoom.value, start: +start.value, end: +end.value }),
+        }),
+      ]),
+    ]));
+    return el;
+  }
+
+  async function act(id, body) {
+    const res = await post(`/api/clips/${id}`, body);
+    if (!res.ok) toast(res.message || "No se pudo aplicar.");
+    refresh();
+  }
+
+  function renderTabs() {
+    const nav = $("tabs");
+    nav.replaceChildren();
+    for (const t of TABS) {
+      const count = state.clips.filter(t.match).length;
+      nav.append(h("button", {
+        class: "tab" + (t.key === tab ? " on" : ""), text: `${t.label} (${count})`,
+        onclick: () => { tab = t.key; render(); },
+      }));
+    }
+  }
+
+  function renderList() {
+    const list = $("list");
+    const visible = state.clips.filter(TABS.find((t) => t.key === tab).match);
+    const ids = new Set(visible.map((c) => c.id));
+    for (const [id, known] of cards) {
+      if (!ids.has(id)) { known.el.remove(); cards.delete(id); }
+    }
+    list.querySelector(".empty")?.remove();
+    let previous = null;
+    for (const clip of visible) {
+      let known = cards.get(clip.id);
+      const editing = known && known.el.contains(document.activeElement);
+      if (!known || (known.version !== clip.version && !editing)) {
+        const el = buildCard(clip);
+        if (known) known.el.replaceWith(el);
+        known = { el, version: clip.version };
+        cards.set(clip.id, known);
+      }
+      const expected = previous ? previous.nextSibling : list.firstChild;
+      if (known.el !== expected) list.insertBefore(known.el, expected);
+      previous = known.el;
+    }
+    if (!visible.length) {
+      const text = tab === "review"
+        ? "Aún no hay clips. Pulsa CLIP (o el atajo de OBS) cuando pase algo bueno."
+        : tab === "approved" ? "Los clips que apruebes aparecerán aquí, listos para subir."
+        : "Nada descartado.";
+      list.append(h("p", { class: "empty", style: "grid-column:1/-1", text }));
+    }
+    $("purgewrap").hidden = !(tab === "discarded" && visible.length);
+  }
+
+  function pill(id, kind, text) {
+    const el = $(id);
+    el.className = "pill " + kind;
+    el.lastElementChild.textContent = text;
+  }
+
+  function renderStatus() {
+    const obs = state.obs;
+    pill("pill-obs", obs.connected ? "ok" : "bad", obs.connected ? "OBS conectado" : "OBS sin conexión");
+    pill("pill-replay", !obs.connected ? "" : obs.replay_active ? "ok" : "warn",
+      obs.replay_active ? "Replay activo" : "Replay apagado");
+    pill("pill-disk", state.free_gb < 20 ? "warn" : "ok", `${Math.round(state.free_gb)} GB libres`);
+    const notice = $("notice");
+    notice.hidden = obs.connected || !obs.error;
+    notice.textContent = obs.error || "";
+    $("clipbtn").disabled = !obs.connected;
+    $("cliphint").textContent = obs.connected
+      ? "Guarda los últimos segundos de tu partida. También sirve el atajo «Guardar repetición» de OBS."
+      : "Sin conexión con OBS el botón no funciona, pero el atajo «Guardar repetición» de OBS sí: los clips aparecerán aquí.";
+    if (state.local && state.phone_url) {
+      $("phonecard").hidden = false;
+      $("phoneurl").textContent = state.phone_url;
+      if (!$("qr").getAttribute("src")) $("qr").src = "/api/qr.svg";
+    }
+    const level = Math.max(0, Math.min(100, ((obs.level_db + 40) / 40) * 100));
+    $("level").style.width = level + "%";
+  }
+
+  function renderSettings() {
+    const form = $("settings"), cfg = state.config;
+    if (!settingsDirty) {
+      fillZoom(form.zoom, cfg.zoom);
+      form.captions.checked = cfg.captions;
+      form.hashtags.value = cfg.hashtags;
+      form.auto_enabled.checked = cfg.autoclip.enabled;
+      form.auto_threshold.value = cfg.autoclip.threshold_db;
+      form.auto_delay.value = cfg.autoclip.delay_s;
+      form.obs_password.value = cfg.obs.password;
+      form.obs_port.value = cfg.obs.port;
+      form.watch_dir.value = cfg.watch_dir;
+      form.watch_dir.placeholder = state.watch_dir;
+      const names = [...new Set(["", ...state.obs.inputs, cfg.autoclip.input])];
+      if (names.join("|") !== [...form.auto_input.options].map((o) => o.value).join("|")) {
+        form.auto_input.replaceChildren(...names.map((n) => h("option", { value: n, text: n || "— elegir —" })));
+      }
+      form.auto_input.value = cfg.autoclip.input;
+    }
+    const th = +form.auto_threshold.value;
+    $("thlabel").textContent = `${th} dB (más a la izquierda = más sensible)`;
+    $("thmark").style.left = ((th + 40) / 40) * 100 + "%";
+  }
+
+  function render() { renderStatus(); renderTabs(); renderList(); renderSettings(); }
+
+  async function refresh() {
+    try {
+      const res = await fetch("/api/state", { cache: "no-store" });
+      if (!res.ok) throw new Error(res.status);
+      state = await res.json();
+      render();
+    } catch (err) {
+      pill("pill-obs", "bad", "App cerrada en la Mac");
+    }
+  }
+
+  $("clipbtn").addEventListener("click", async () => {
+    const res = await post("/api/clip");
+    toast(res.message || (res.ok ? "Clip guardado." : "No se pudo guardar."));
+    refresh();
+  });
+  $("purge").addEventListener("click", async () => {
+    if (!confirm("¿Borrar definitivamente los clips descartados? Los replays originales de OBS no se tocan.")) return;
+    const res = await post("/api/purge");
+    toast(res.ok ? `${res.removed} clip(s) borrados.` : "No se pudo borrar.");
+    refresh();
+  });
+  $("settings").addEventListener("input", () => { settingsDirty = true; renderSettings(); });
+  $("settings").addEventListener("submit", (event) => event.preventDefault());
+  $("save").addEventListener("click", async () => {
+    const form = $("settings");
+    const res = await post("/api/settings", {
+      zoom: +form.zoom.value, captions: form.captions.checked, hashtags: form.hashtags.value,
+      watch_dir: form.watch_dir.value.trim(),
+      obs: { password: form.obs_password.value, port: +form.obs_port.value },
+      autoclip: {
+        enabled: form.auto_enabled.checked, input: form.auto_input.value,
+        threshold_db: +form.auto_threshold.value, delay_s: +form.auto_delay.value,
+      },
+    });
+    settingsDirty = false;
+    toast(res.ok ? "Ajustes guardados." : "No se pudieron guardar.");
+    refresh();
+  });
+
+  refresh();
+  setInterval(() => { if (!document.hidden) refresh(); }, 2000);
+})();
+</script>
+</body>
+</html>
